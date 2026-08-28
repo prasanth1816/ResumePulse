@@ -47,6 +47,8 @@ class FileUploadError(ATSBaseError):
 class FileParsingError(ATSBaseError):
     pass
 
+class FileValidationError(ATSBaseError):
+    pass
 
 class TextExtractionError(ATSBaseError):
     pass
