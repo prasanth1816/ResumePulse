@@ -12,8 +12,7 @@ from backend.core.config import(
     SPACY_MODEL_SECONDARY,
     SENTENCE_TRANSFORMER_MODEL
 )
-
-# from backend.api.routes import router
+from backend.api.routes import router
 
 logger = logging.getLogger('ResumePulse')
 
@@ -43,7 +42,7 @@ async def lifespan(app:FastAPI):
 
     from  sentence_transformers import SentenceTransformer
 
-    app.state.embedder = SentenceTransformer(SENTENCE_TRANSFORMER_MODEL)
+    app.state.embedder = SentenceTransformer(SENTENCE_TRANSFORMER_MODEL, trust_remote_code=True)
     logger.info(f'Loaded {SENTENCE_TRANSFORMER_MODEL}')
 
     logger.info('All models are loades and API is ready to work')
@@ -69,7 +68,8 @@ app.add_middleware(
     allow_headers=['*'],    
 )
 
-#app.include_router(router)
+app.include_router(router)
+
 
 if __name__ == '__main__':
     import uvicorn
@@ -78,4 +78,5 @@ if __name__ == '__main__':
         host='0.0.0.0',
         port=8000,
         reload=True, # Auto-restart on code changes(dev only)
-    )
+    )   
+

@@ -80,7 +80,7 @@ def with_fallback(
     log_fallback: bool = True,
     **kwargs
 ) -> Tuple[T, bool]:
-    """Try primary_func, fall back to fallback_func if it fails. Returns (result, used_fallback)."""
+    """Try primary_func, fallback to fallback_func if it fails. Returns (result, used_fallback)."""
     kwargs.pop('error_category', None)  # some old callers still pass this
     try:
         return primary_func(*args, **kwargs), False

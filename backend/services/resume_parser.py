@@ -1,8 +1,8 @@
 import io
-import fitz   # PyMuPDf for pdf parser
-import pdfplumber   # in case of fallback 
+import pymupdf as fitz      # PyMuPDf for pdf parser
+import pdfplumber   # in case of fallback we use pdfplumber
 
-import magic       # used to check whether our uploaded file is in our pdf format or not !
+import magic       # used to check file type ! (should be in supported_extensions type)
 
 from  typing import Tuple,Optional
 
@@ -26,13 +26,13 @@ from backend.core.config import(
     SUPPORTED_EXTENSIONS
 )
 
-def validate_file(file_data:bytes,file_name :str)-> Tuple[bool,str,Optional[str]]:
+def validate_file(file_data:bytes,file_name :str)-> Tuple[bool,str,Optional[str]]:  # (is_valid , msg, file_type)
 
     file_size_bytes = len(file_data)
 
     if(file_size_bytes > MAX_FILE_SIZE_BYTES):
         file_size_mb =round(file_size_bytes / (1024 * 1024),2)
-        return False,(f'File Size is {file_size_mb} exceeds the max_file size {MAX_ACCEPTABLE_FILE_SIZE_MB} Please Upload a smaller file or compress your resume.'),None
+        return False,(f'File Size is {file_size_mb} exceeds the max_file size {MAX_ACCEPTABLE_FILE_SIZE_MB}MB Please Upload a smaller file or compress your resume and reupload it.'),None
 
     
     if file_size_bytes == 0:
@@ -50,14 +50,14 @@ def validate_file(file_data:bytes,file_name :str)-> Tuple[bool,str,Optional[str]
         supported_types = ', '.join(SUPPORTED_MIME_TYPES.values()).upper()
         return False, (f"Unsupported file type: {mime_type}. "f"Please upload a file in {supported_types} format."), None
 
-    return True,'',SUPPORTED_MIME_TYPES[mime_type]
+    return True,'Validated Succesfully--> moving on to the next step " File Extraction"',SUPPORTED_MIME_TYPES[mime_type]
 
 
 def extract_pdf_with_pymupdf(file_data: bytes) -> str:
     try:
         pdf = fitz.open(stream=file_data, filetype="pdf")
         text = ""
-        for page in pdf:
+        for page in pdf:         # allows page by page extraction
             page_text = page.get_text()
             if page_text:
                 text += page_text + "\n"
@@ -170,7 +170,8 @@ def extract_text(file_data: bytes, file_type: str) -> str:
 def parse_resume(file_data : bytes,file_name: str) -> Tuple[str,dict] :
     log_info(f"parsing_file : {file_name}",context= 'parse_resume_file')
 
-    # Phases : -  1.Validate_file   -- > 2. Extract File 
+    # Phases : -  1.Validate_file 
+    #         2. Extract File 
 
     # Phase 01 : validate file
 
