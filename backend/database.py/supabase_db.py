@@ -8,15 +8,19 @@ logger = logging.getLogger('ats_resume_scorer')
 
 from backend.core.config import SUPABASE_URL, SUPABASE_KEY
 
-def _get_headers():     
+def _get_headers():
     if not SUPABASE_URL or not SUPABASE_KEY:
+        logger.error("SUPABASE_URL / SUPABASE_KEY not set")
         return None
-    return {
+    headers = {
         "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
         "Content-Type": "application/json",
-        "Prefer": "return=representation"
+        "Prefer": "return=representation",
     }
+    # Legacy JWT keys (eyJ...) also go in Authorization; sb_secret_ keys must NOT
+    if SUPABASE_KEY.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {SUPABASE_KEY}"
+    return headers
 
 async def save_analysis(user_id: str, filename: str, analysis_result: Dict) -> Optional[str]:
     headers = _get_headers()
@@ -27,12 +31,14 @@ async def save_analysis(user_id: str, filename: str, analysis_result: Dict) -> O
         if hasattr(o, 'model_dump'):
             return o.model_dump()
         return str(o)
+
     serializable_result = json.loads(json.dumps(analysis_result, default=_json_default))
+    score = serializable_result.get("ats_score") or serializable_result.get("ATS_score") or 0
 
     doc = {
         "user_id": user_id,
         "filename": filename,
-        "ats_score": serializable_result.get("ats_score", 0),
+        "ats_score": score,
         "keyword_match": serializable_result.get("keyword_match", 0),
         "missing_keywords": serializable_result.get("missing_keywords", []),
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -40,19 +46,21 @@ async def save_analysis(user_id: str, filename: str, analysis_result: Dict) -> O
     }
 
     url = f"{SUPABASE_URL.rstrip('/')}/rest/v1/analyses"
-    
+
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=15) as client:
             response = await client.post(url, headers=headers, json=doc)
-            response.raise_for_status()
+            if response.status_code >= 400:
+                logger.error("Supabase insert failed: %s | %s", response.status_code, response.text)
+                return None
             data = response.json()
-            if data and len(data) > 0:
+            if data:
                 inserted_id = str(data[0].get("id"))
-                logger.info(f"Saved analysis for user {user_id}: {inserted_id}")
+                logger.info("Saved analysis for user %s: %s", user_id, inserted_id)
                 return inserted_id
             return None
     except Exception as exc:
-        logger.error(f"Failed to save analysis to Supabase: {exc}")
+        logger.error("Failed to save analysis to Supabase: %r", exc)
         return None
 
 async def get_user_history(user_id: str) -> List[Dict]:
